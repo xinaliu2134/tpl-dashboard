@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FDA TPL Reviews Dashboard · 烟草产品审查总览</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --granted: #10b981;
+    --redacted: #f59e0b;
+    --border: #475569;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding-bottom: 80px;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #6d28d9 100%);
+    padding: 40px 24px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    margin-bottom: 8px;
+    letter-spacing: -0.02em;
+  }
+  header .subtitle {
+    color: #cbd5e1;
+    font-size: 1rem;
+    font-weight: 300;
+  }
+  header .subtitle-en {
+    color: #cbd5e1;
+    font-size: 0.95rem;
+    opacity: 0.85;
+    margin-top: 4px;
+    font-style: italic;
+  }
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  .lang-toggle {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 24px 0;
+  }
+  .lang-toggle button {
+    padding: 8px 20px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+  .lang-toggle button.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat-card {
+    background: var(--panel);
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .stat-card .number {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+  }
+  .stat-card .label-zh {
+    color: var(--text);
+    font-size: 0.9rem;
+    margin-top: 4px;
+  }
+  .stat-card .label-en {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 2px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+    justify-content: center;
+  }
+  .filter-btn {
+    padding: 6px 16px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover { border-color: var(--accent); }
+  .filter-btn.active {
+    background: var(--accent-2);
+    color: #0f172a;
+    border-color: var(--accent-2);
+    font-weight: 600;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    transition: transform 0.2s, border-color 0.2s;
+    display: flex;
+    flex-direction: column;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .card-title-en {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 4px;
+    font-weight: 400;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.granted {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+  .badge.redacted {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+  }
+  .applicant {
+    color: var(--accent);
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+    font-weight: 500;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+  }
+  .info-grid dt {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .info-grid dd {
+    color: var(--text);
+  }
+  .products-section {
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: auto;
+  }
+  .products-title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  .product {
+    padding: 6px 0;
+    border-bottom: 1px dashed rgba(71, 85, 105, 0.5);
+    font-size: 0.85rem;
+  }
+  .product:last-child { border-bottom: none; }
+  .product-name {
+    font-weight: 500;
+    display: block;
+  }
+  .product-meta {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 2px;
+  }
+  .stn-chip {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 0.72rem;
+    margin: 2px 4px 2px 0;
+  }
+  .pdf-link {
+    display: inline-block;
+    margin-top: 12px;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .pdf-link:hover {
+    background: var(--accent);
+    color: #0f172a;
+  }
+  .hidden { display: none !important; }
+  .en-text { display: none; }
+  body.lang-en .zh-text { display: none; }
+  body.lang-en .en-text { display: block; }
+  body.lang-en .en-text-inline { display: inline; }
+  body.lang-both .zh-text,
+  body.lang-both .en-text { display: block; }
+  body.lang-both .en-text-inline { display: inline; }
+  body.lang-both .en-text {
+    color: var(--muted);
+    font-size: 0.8em;
+    font-style: italic;
+  }
+  .footer-note {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 40px;
+    padding: 20px;
+  }
+  .section-header {
+    margin: 32px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-header h2 {
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+  .section-header h2 .en {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 400;
+    margin-left: 8px;
+  }
+  @media (max-width: 640px) {
+    .cards { grid-template-columns: 1fr; }
+    .container { padding: 16px; }
+  }
+</style>
+</head>
+<body class="lang-zh">
+<header>
+  <h1>FDA TPL 审查文件总览</h1>
+  <div class="subtitle">美国食品药品监督管理局 · 技术项目负责人对烟草产品上市前申请的审查</div>
+  <div class="subtitle-en">FDA Technical Project Lead (TPL) Reviews of Premarket Tobacco Product Applications (PMTAs)</div>
+</header>
+
+<div class="container">
+
+  <div class="lang-toggle">
+    <button class="lang-btn active" data-lang="zh">中文</button>
+    <button class="lang-btn" data-lang="en">English</button>
+    <button class="lang-btn" data-lang="both">双语 · Both</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <span class="number">9</span>
+      <div class="label-zh zh-text">审查文件</div>
+      <div class="label-en">Review Documents</div>
+    </div>
+    <div class="stat-card">
+      <span class="number">27</span>
+      <div class="label-zh zh-text">具体产品</div>
+      <div class="label-en">Subject Products</div>
+    </div>
+    <div class="stat-card">
+      <span class="number">6</span>
+      <div class="label-zh zh-text">申请公司</div>
+      <div class="label-en">Applicants</div>
+    </div>
+    <div class="stat-card">
+      <span class="number">8</span>
+      <div class="label-zh zh-text">授权上市</div>
+      <div class="label-en">Marketing Granted</div>
+    </div>
+    <div class="stat-card">
+      <span class="number">2019–2026</span>
+      <div class="label-zh zh-text">时间跨度</div>
+      <div class="label-en">Time Span</div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <h2>按公司筛选 <span class="en">Filter by Applicant</span></h2>
+  </div>
+  <div class="filters" id="filters">
+    <button class="filter-btn active" data-filter="all">全部 · All</button>
+    <button class="filter-btn" data-filter="NJOY">NJOY</button>
+    <button class="filter-btn" data-filter="JUUL">JUUL</button>
+    <button class="filter-btn" data-filter="Logic">Logic</button>
+    <button class="filter-btn" data-filter="RJR">R.J. Reynolds (Vuse)</button>
+    <button class="filter-btn" data-filter="PM">Philip Morris (IQOS)</button>
+    <button class="filter-btn" data-filter="Glas">Glas</button>
+  </div>
+
+  <div class="cards" id="cards">
+
+    <!-- Card 1: Glas-MGO -->
+    <div class="card" data-filter="Glas">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Glas G 设备 & BLONDE 烟草口味烟弹</div>
+          <div class="card-title-en">Glas G Device &amp; Blonde Tobacco Pod</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">Glas Inc. · CEO: Sean Greenbaum · Inglewood, CA</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0004879.PD6</span>
+          <span class="stn-chip">PM0004879.PD8</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS (电子烟) · Closed E-Cigarette</dd>
+        <dt class="zh-text">决定日期</dt><dt class="en-text">Decision Date</dt>
+        <dd>2026-03-12</dd>
+        <dt class="zh-text">文件类型</dt><dt class="en-text">Document Type</dt>
+        <dd class="zh-text">上市授权令 (MGO)</dd>
+        <dd class="en-text">Marketing Granted Order (MGO)</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (2 项)</div>
+        <div class="products-title en-text">Products (2 items)</div>
+        <div class="product">
+          <span class="product-name">BLONDE TOBACCO 50 MG/ML Pod</span>
+          <span class="product-meta">烟草口味 · 50 mg/mL · <code>PM0004879.PD6</code></span>
+        </div>
+        <div class="product">
+          <span class="product-name">Glas G DEVICE</span>
+          <span class="product-meta">无味 / 设备本体 · <code>PM0004879.PD8</code></span>
+        </div>
+      </div>
+      <a class="pdf-link" href="Glas-MGO.pdf" target="_blank">📄 打开 PDF · Open PDF</a>
+    </div>
+
+    <!-- Card 2: JUUL -->
+    <div class="card" data-filter="JUUL">
+      <div class="card-header">
+        <div>
+          <div class="card-title">JUUL 系统（设备 + 4 款烟弹）</div>
+          <div class="card-title-en">JUUL System (Device + 4 Pod SKUs)</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">JUUL Labs, Inc.</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000864</span>
+          <span class="stn-chip">PM0000872</span>
+          <span class="stn-chip">PM0000874</span>
+          <span class="stn-chip">PM0000876</span>
+          <span class="stn-chip">PM0000878</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · 闭环 Pod 式可充电</dd>
+        <dt class="zh-text">发布日期</dt><dt class="en-text">Posted</dt>
+        <dd>2025-07-17</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL Reviewer</dt>
+        <dd>Lynn C. Hull, Ph.D. (Deputy Director, DIHS)</dd>
+        <dt class="zh-text">签批决定</dt><dt class="en-text">Signatory</dt>
+        <dd>Benjamin Apelberg, Ph.D. (Deputy Director, OS)</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (5 项)</div>
+        <div class="products-title en-text">Products (5 items)</div>
+        <div class="product"><span class="product-name">JUULpods Menthol 3.0%</span><span class="product-meta">薄荷 · 3% 尼古丁 · <code>PM0000864</code></span></div>
+        <div class="product"><span class="product-name">JUULpods Menthol 5.0%</span><span class="product-meta">薄荷 · 5% 尼古丁 · <code>PM0000872</code></span></div>
+        <div class="product"><span class="product-name">JUULpods Virginia Tobacco 3.0%</span><span class="product-meta">弗吉尼亚烟草 · 3% · <code>PM0000874</code></span></div>
+        <div class="product"><span class="product-name">JUULpods Virginia Tobacco 5.0%</span><span class="product-meta">弗吉尼亚烟草 · 5% · <code>PM0000876</code></span></div>
+        <div class="product"><span class="product-name">JUUL Device</span><span class="product-meta">设备本体 · <code>PM0000878</code></span></div>
+      </div>
+      <a class="pdf-link" href="JUUL-TPL-MultiSTNs-JUL2025.pdf" target="_blank">📄 打开 PDF · Open PDF (92 页)</a>
+    </div>
+
+    <!-- Card 3: NJOY Daily Menthol (Redacted) -->
+    <div class="card" data-filter="NJOY">
+      <div class="card-header">
+        <div>
+          <div class="card-title">NJOY DAILY 薄荷口味 <br>(已遮蔽版本)</div>
+          <div class="card-title-en">NJOY Daily Menthol (Redacted Version)</div>
+        </div>
+        <span class="badge redacted">已遮蔽 · Redacted</span>
+      </div>
+      <div class="applicant">NJOY, LLC</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000628.PD1</span>
+          <span class="stn-chip">PM0000629.PD1</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · Closed E-Cigarette</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2020-03</dd>
+        <dt class="zh-text">发布日期</dt><dt class="en-text">Posted</dt>
+        <dd>2024-06-21</dd>
+        <dt class="zh-text">签批</dt><dt class="en-text">Signed By</dt>
+        <dd>Matthew Farrelly, Ph.D. (Director, Office of Science)</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (2 项)</div>
+        <div class="products-title en-text">Products (2 items)</div>
+        <div class="product"><span class="product-name">NJOY DAILY Menthol 4.5%</span><span class="product-meta">薄荷 · 4.5% w/w · <code>PM0000628</code></span></div>
+        <div class="product"><span class="product-name">NJOY DAILY EXTRA Menthol 6%</span><span class="product-meta">薄荷 · 6% w/w · <code>PM0000629</code></span></div>
+      </div>
+      <a class="pdf-link" href="Final Redacted Version_NJOY_Daily_Menthol_Mar_2020_B4_TPL_Review.pdf" target="_blank">📄 打开 PDF · Open PDF (71 页)</a>
+    </div>
+
+    <!-- Card 4: NJOY Daily Rich Tobacco -->
+    <div class="card" data-filter="NJOY">
+      <div class="card-header">
+        <div>
+          <div class="card-title">NJOY DAILY 浓郁烟草口味</div>
+          <div class="card-title-en">NJOY Daily Rich Tobacco</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">NJOY, LLC</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000630</span>
+          <span class="stn-chip">PM0000631</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · Closed E-Cigarette</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2020-03-30</dd>
+        <dt class="zh-text">决定日期</dt><dt class="en-text">Decision Date</dt>
+        <dd>2022-06-10</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Luis G. Valerio, Jr., Ph.D., ATS</dd>
+        <dt class="zh-text">签批</dt><dt class="en-text">Signatory</dt>
+        <dd>Matthew R. Holman, Ph.D.</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (2 项)</div>
+        <div class="products-title en-text">Products (2 items)</div>
+        <div class="product"><span class="product-name">NJOY DAILY Rich Tobacco 4.5%</span><span class="product-meta">烟草 · 4.5% w/w · <code>PM0000630</code></span></div>
+        <div class="product"><span class="product-name">NJOY DAILY EXTRA Rich Tobacco 6%</span><span class="product-meta">烟草 · 6% w/w · <code>PM0000631</code></span></div>
+      </div>
+      <a class="pdf-link" href="NJOY-TPL-PM0000630-631.pdf" target="_blank">📄 打开 PDF · Open PDF (52 页)</a>
+    </div>
+
+    <!-- Card 5: NJOY ACE -->
+    <div class="card" data-filter="NJOY">
+      <div class="card-header">
+        <div>
+          <div class="card-title">NJOY ACE 系列（设备 + 烟油）</div>
+          <div class="card-title-en">NJOY ACE ENDS (Device + E-Liquids)</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">NJOY, LLC</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000613.PD1</span>
+          <span class="stn-chip">PM0000614.PD1</span>
+          <span class="stn-chip">PM0000615.PD1</span>
+          <span class="stn-chip">PM0000622.PD1</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · Closed E-Cigarette + E-Liquid</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2020-03-10</dd>
+        <dt class="zh-text">决定日期</dt><dt class="en-text">Decision Date</dt>
+        <dd>2022-04-25</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Zheng (Alex) Tu, Ph.D.</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (4 项)</div>
+        <div class="products-title en-text">Products (4 items)</div>
+        <div class="product"><span class="product-name">NJOY ACE Device</span><span class="product-meta">设备本体 · 无味 · <code>PM0000613</code></span></div>
+        <div class="product"><span class="product-name">NJOY ACE Classic Tobacco 2.4%</span><span class="product-meta">经典烟草 · 2.4% w/w · <code>PM0000614</code></span></div>
+        <div class="product"><span class="product-name">NJOY ACE Classic Tobacco 5%</span><span class="product-meta">经典烟草 · 5% w/w · <code>PM0000615</code></span></div>
+        <div class="product"><span class="product-name">NJOY ACE Rich Tobacco 5%</span><span class="product-meta">浓郁烟草 · 5% w/w · <code>PM0000622</code></span></div>
+      </div>
+      <a class="pdf-link" href="NJOY-TPL-REV-PM0000613-MultiSTNs.pdf" target="_blank">📄 打开 PDF · Open PDF (44 页)</a>
+    </div>
+
+    <!-- Card 6: Logic -->
+    <div class="card" data-filter="Logic">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Logic 电子烟设备系列</div>
+          <div class="card-title-en">Logic Tobacco ENDS Devices</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">Logic Technology Development LLC</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000529-531</span>
+          <span class="stn-chip">PM0000535-537</span>
+          <span class="stn-chip">PM0000540-541</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · Closed E-Liquid + Component</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2019-08-19</dd>
+        <dt class="zh-text">决定日期</dt><dt class="en-text">Decision Date</dt>
+        <dd>2022-03-23</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Megan J. Schroeder, Ph.D.</dd>
+        <dt class="zh-text">签批</dt><dt class="en-text">Signatory</dt>
+        <dd>Matthew R. Holman, Ph.D.</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (7 项 / 3 条产品线)</div>
+        <div class="products-title en-text">Products (7 items / 3 lines)</div>
+        <div class="product"><span class="product-name">Logic Vapeleaf Regular Cartridge/Capsule Package</span><span class="product-meta">胶囊式封闭烟弹 · 常规口味</span></div>
+        <div class="product"><span class="product-name">Logic Vapeleaf Cartridge/Capsule Package</span><span class="product-meta">0 mg/mL（无尼古丁基底）</span></div>
+        <div class="product"><span class="product-name">Logic Vapeleaf Tobacco Vapor System</span><span class="product-meta">完整设备系统</span></div>
+        <div class="product"><span class="product-name">Logic Pro Tobacco e-Liquid Package</span><span class="product-meta">烟草口味 · 20.0 mg/mL</span></div>
+        <div class="product"><span class="product-name">Logic Pro Capsule Tank System</span><span class="product-meta">Pro 胶囊设备</span></div>
+        <div class="product"><span class="product-name">Logic Power Tobacco e-Liquid Package</span><span class="product-meta">烟草口味 · 27.0 mg/mL</span></div>
+        <div class="product"><span class="product-name">Logic Power Rechargeable Kit</span><span class="product-meta">可充电套装</span></div>
+      </div>
+      <a class="pdf-link" href="MGO-TPL-ReviewLogicTobaccoDevices.pdf" target="_blank">📄 打开 PDF · Open PDF (56 页)</a>
+    </div>
+
+    <!-- Card 7: RJR Vuse -->
+    <div class="card" data-filter="RJR">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Vuse Vibe & Vuse Ciro 系列</div>
+          <div class="card-title-en">Vuse Vibe &amp; Vuse Ciro ENDS</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">R.J. Reynolds Vapor Company</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0000635</span>
+          <span class="stn-chip">PM0000636</span>
+          <span class="stn-chip">PM0000646</span>
+          <span class="stn-chip">PM0000712</span>
+          <span class="stn-chip">PM0004287</span>
+          <span class="stn-chip">PM0004293</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>ENDS · Component + Closed E-Liquid</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2020-04-02 / 2020-04-15</dd>
+        <dt class="zh-text">决定日期</dt><dt class="en-text">Decision Date</dt>
+        <dd>2022-05-12</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Lynn C. Hull, Ph.D.</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (4 项核心)</div>
+        <div class="products-title en-text">Products (4 core items)</div>
+        <div class="product"><span class="product-name">Vuse Vibe Power Unit</span><span class="product-meta">电池本体 · 无味</span></div>
+        <div class="product"><span class="product-name">Vuse Vibe Tank Original 3.0%</span><span class="product-meta">烟草 · 36.0 mg/mL</span></div>
+        <div class="product"><span class="product-name">Vuse Ciro Power Unit</span><span class="product-meta">电池本体 · 无味</span></div>
+        <div class="product"><span class="product-name">Vuse Ciro Cartridge Original 1.5%</span><span class="product-meta">烟草 · 17.7 mg/mL</span></div>
+      </div>
+      <a class="pdf-link" href="RJRV-TPL-MultipleSTNs.pdf" target="_blank">📄 打开 PDF · Open PDF (56 页)</a>
+    </div>
+
+    <!-- Card 8: PM Marlboro Sienna/Bronze -->
+    <div class="card" data-filter="PM">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Marlboro Sienna &amp; Bronze HeatSticks</div>
+          <div class="card-title-en">IQOS HeatSticks (Sienna &amp; Bronze)</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">Philip Morris Products S.A. · 瑞士</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0004337.PD1</span>
+          <span class="stn-chip">PM0004337.PD2</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>加热不燃烧烟草 (HTP) · IQOS 消耗品</dd>
+        <dt class="zh-text">申请类型</dt><dt class="en-text">Application Type</dt>
+        <dd class="zh-text">补充申请 (Supplemental)</dd>
+        <dd class="en-text">Supplemental</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2020-12-11</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Todd L. Cecil, Ph.D.</dd>
+        <dt class="zh-text">签批</dt><dt class="en-text">Signatory</dt>
+        <dd>Benjamin Apelberg, Ph.D. (Acting Director)</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (2 项) · 用于已授权的 IQOS 2.4 设备</div>
+        <div class="products-title en-text">Products (for authorized IQOS 2.4 device)</div>
+        <div class="product"><span class="product-name">Marlboro Sienna HeatSticks</span><span class="product-meta">烟草口味 · <code>PM0004337.PD1</code></span></div>
+        <div class="product"><span class="product-name">Marlboro Bronze HeatSticks</span><span class="product-meta">烟草口味 · <code>PM0004337.PD2</code></span></div>
+      </div>
+      <a class="pdf-link" href="TPL-PM0004337.pdf" target="_blank">📄 打开 PDF · Open PDF (29 页)</a>
+    </div>
+
+    <!-- Card 9: PM Marlboro Amber -->
+    <div class="card" data-filter="PM">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Marlboro Amber HeatSticks</div>
+          <div class="card-title-en">IQOS Marlboro Amber HeatSticks</div>
+        </div>
+        <span class="badge granted">已授权 · Granted</span>
+      </div>
+      <div class="applicant">Philip Morris Products S.A. · 瑞士</div>
+      <dl class="info-grid">
+        <dt class="zh-text">STN 编号</dt><dt class="en-text">STN Numbers</dt>
+        <dd>
+          <span class="stn-chip">PM0004691.PD1</span>
+        </dd>
+        <dt class="zh-text">产品类别</dt><dt class="en-text">Category</dt>
+        <dd>加热不燃烧烟草 (HTP) · IQOS 消耗品</dd>
+        <dt class="zh-text">申请类型</dt><dt class="en-text">Application Type</dt>
+        <dd class="zh-text">补充申请 (Supplemental)</dd>
+        <dd class="en-text">Supplemental</dd>
+        <dt class="zh-text">申请日期</dt><dt class="en-text">Submission Date</dt>
+        <dd>2021-05-25</dd>
+        <dt class="zh-text">TPL 审查员</dt><dt class="en-text">TPL</dt>
+        <dd>Todd L. Cecil, Ph.D.</dd>
+        <dt class="zh-text">签批</dt><dt class="en-text">Signatory</dt>
+        <dd>Benjamin Apelberg, Ph.D.</dd>
+      </dl>
+      <div class="products-section">
+        <div class="products-title zh-text">产品明细 (1 项)</div>
+        <div class="products-title en-text">Products (1 item)</div>
+        <div class="product"><span class="product-name">Marlboro Amber HeatSticks</span><span class="product-meta">烟草口味 · 用于 IQOS 2.4 设备 · <code>PM0004691.PD1</code></span></div>
+      </div>
+      <a class="pdf-link" href="TPL-PM0004691.pdf" target="_blank">📄 打开 PDF · Open PDF (25 页)</a>
+    </div>
+
+  </div>
+
+  <div class="section-header">
+    <h2>术语速查 <span class="en">Glossary</span></h2>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">TPL · Technical Project Lead</div>
+          <div class="card-title-en">技术项目负责人审查</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">由 FDA 烟草产品中心（CTP）的资深科学家担任，对 PMTA 申请进行跨学科整合审查，给出"授予/拒绝上市"的最终推荐。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">Senior FDA CTP scientist who integrates multi-disciplinary reviews of a PMTA and makes the granted/denied marketing recommendation.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">PMTA · Premarket Tobacco Application</div>
+          <div class="card-title-en">上市前烟草产品申请</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">根据《联邦食品、药品和化妆品法》第 910 条，任何 2007-02-15 之后上市的新烟草产品都必须提交 PMTA 并获得 FDA 批准，方可合法销售。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">Per FD&amp;C Act §910, any new tobacco product marketed after 2007-02-15 must submit a PMTA and obtain FDA authorization before legal sale.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">APPH · Appropriate for Protection of Public Health</div>
+          <div class="card-title-en">对公共健康保护适当</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">PMTA 的核心法定标准：产品上市的净公共健康效应必须有利（帮助成人烟民转换 vs. 青少年首次吸食风险之间的权衡）。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">The statutory standard for PMTA approval: net public health impact must be favorable (weighs adult switching benefit against youth initiation risk).</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">MGO · Marketing Granted Order</div>
+          <div class="card-title-en">上市授权令</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">FDA 对某个 PMTA 做出的肯定决定，授权该具体产品合法销售。附带营销限制（如禁止广告投放青少年、社交媒体年龄门禁等）。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">FDA's affirmative decision authorizing the specific product for legal sale, with marketing restrictions (no youth-facing ads, social-media age-gating, etc.).</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">ENDS · Electronic Nicotine Delivery System</div>
+          <div class="card-title-en">电子尼古丁递送系统 / 电子烟</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">即电子烟。本总览中绝大多数产品（NJOY、JUUL、Logic、Vuse、Glas）都属于此类。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">E-cigarettes. Most products here (NJOY, JUUL, Logic, Vuse, Glas) fall into this category.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">HTP · Heated Tobacco Product</div>
+          <div class="card-title-en">加热不燃烧烟草制品</div>
+        </div>
+      </div>
+      <p class="zh-text" style="font-size:0.9rem; color:var(--muted)">加热而非燃烧真实烟草的产品，典型代表是菲利普莫里斯的 IQOS + HeatSticks。FDA 将其归类为卷烟（cigarette）而非电子烟。</p>
+      <p class="en-text" style="font-size:0.9rem; color:var(--muted)">Devices that heat rather than burn real tobacco — e.g. Philip Morris IQOS + HeatSticks. FDA classifies these as cigarettes, not ENDS.</p>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <div class="zh-text">数据来源：FDA 烟草产品中心（CTP）公开发布的 TPL 审查文件 · 本页基于 9 个去重后的 PDF（共 27 个原始文件，去除 18 个重复副本）</div>
+    <div class="en-text">Source: publicly released TPL reviews from FDA Center for Tobacco Products. Built from 9 deduplicated PDFs (27 files total, 18 duplicates removed).</div>
+    <div style="margin-top:8px; opacity:0.6">© 2026 · 本地静态页面 · Offline dashboard</div>
+  </div>
+</div>
+
+<script>
+  const body = document.body;
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const lang = btn.dataset.lang;
+      body.className = 'lang-' + lang;
+    });
+  });
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filter = btn.dataset.filter;
+      document.querySelectorAll('#cards .card').forEach(card => {
+        if (filter === 'all' || card.dataset.filter === filter) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>
